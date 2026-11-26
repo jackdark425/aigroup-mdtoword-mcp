@@ -7,6 +7,10 @@
 
 > Professional Markdown-to-Word conversion over MCP, with advanced styling, tables, formulas, images, Mermaid rendering, and HTTP deployment support.
 
+## Word skill for Codex
+
+[AIGroup Word](skills/docx/SKILL.md) creates editable Word documents, tracks revisions, anchors comments and compares pages, pictures and links. Install the `skills/docx` directory as a Codex skill. Its [license](skills/docx/LICENSE.txt) and [bundled component notices](skills/docx/references/vendor-licenses/generator.txt) are included.
+
 ## Overview
 
 `aigroup-mdtoword-mcp` is an MCP server for generating professional `.docx` documents from Markdown content.

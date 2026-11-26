@@ -6,6 +6,10 @@
 
 「墨稿大师」是一款基于 MCP 协议构建的本地文档转换工具。它将 Markdown 高效转换为 Word 文档，并原生集成丰富的预设模板、精准的样式配置、以及页眉页脚、数学公式等高级功能，致力于为您提供专业级的排版体验。
 
+## 桌面 Word 技能
+
+[墨稿大师 · AIGroup Word](skills/docx/SKILL.md) 可从材料生成可编辑 Word，保留原生修订和批注，并核对改前改后的分页、空白页、图片和链接。Codex 可从本仓库的 `skills/docx` 目录安装。技能附带[许可](skills/docx/LICENSE.txt)与[组件许可说明](skills/docx/references/vendor-licenses/generator.txt)。
+
 ## ✨ 核心特性
 
 ### 🎯 文档转换

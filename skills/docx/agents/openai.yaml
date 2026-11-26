@@ -1,0 +1,7 @@
+interface:
+  display_name: "墨稿大师 · AIGroup Word"
+  short_description: "生成中文 Word，添加原生修订和批注，逐页核对排版、图片和链接"
+  default_prompt: "用 $docx 处理这份 Word 或写作材料；修订已有文件时，另存副本并告诉我哪些页、图片和链接发生了变化。"
+
+policy:
+  allow_implicit_invocation: true

@@ -44,3 +44,7 @@ test-output/
 
 # Roo配置文件
 .roo/
+
+# Compiled Python caches for the Word skill
+/skills/docx/**/__pycache__/
+/skills/docx/**/*.py[cod]
