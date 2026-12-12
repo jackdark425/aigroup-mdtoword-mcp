@@ -7,6 +7,8 @@
 
 > Professional Markdown-to-Word conversion over MCP, with advanced styling, tables, formulas, images, Mermaid rendering, and HTTP deployment support.
 
+[Hosted Markdown-to-Word](https://github.com/jackdark425/aigroup-mdtoword-mcp/tree/machine-pay-skill) provides a free Agent client for pay-per-document conversion through Alipay Machine Pay. Access is by invitation during the pilot.
+
 ## Word skill for Codex
 
 [AIGroup Word](skills/docx/SKILL.md) creates editable Word documents, tracks revisions, anchors comments and compares pages, pictures and links. Install the `skills/docx` directory as a Codex skill. Its [license](skills/docx/LICENSE.txt) and [bundled component notices](skills/docx/references/vendor-licenses/generator.txt) are included.
