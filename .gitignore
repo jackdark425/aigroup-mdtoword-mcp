@@ -1,0 +1,4 @@
+.word-order*.json
+*.pending-lock
+*.docx
+*.env
