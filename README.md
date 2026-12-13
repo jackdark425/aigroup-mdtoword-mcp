@@ -7,7 +7,7 @@
 
 > Professional Markdown-to-Word conversion over MCP, with advanced styling, tables, formulas, images, Mermaid rendering, and HTTP deployment support.
 
-[Hosted Markdown-to-Word](https://github.com/jackdark425/aigroup-mdtoword-mcp/tree/machine-pay-skill) provides a free Agent client for pay-per-document conversion through Alipay Machine Pay. Access is by invitation during the pilot.
+[Hosted Markdown-to-Word](https://github.com/jackdark425/aigroup-mdtoword-mcp/tree/machine-pay-skill) provides a free Agent client for pay-per-document conversion through Alipay Machine Pay. Start a quote without an API key and use a compatible Alipay AI Pay client to pay and download the result.
 
 ## Word skill for Codex
 

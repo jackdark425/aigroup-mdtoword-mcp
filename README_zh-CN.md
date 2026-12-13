@@ -6,7 +6,7 @@
 
 「墨稿大师」是一款基于 MCP 协议构建的本地文档转换工具。它将 Markdown 高效转换为 Word 文档，并原生集成丰富的预设模板、精准的样式配置、以及页眉页脚、数学公式等高级功能，致力于为您提供专业级的排版体验。
 
-[Markdown 转 Word 在线版](https://github.com/jackdark425/aigroup-mdtoword-mcp/tree/machine-pay-skill) 提供免费的 Agent 调用技能，转换通过支付宝 Machine Pay 按份收费。目前为邀请试用。
+[Markdown 转 Word 在线版](https://github.com/jackdark425/aigroup-mdtoword-mcp/tree/machine-pay-skill) 提供免费的 Agent 调用技能，转换通过支付宝 Machine Pay 按份收费。无需申请 API 密钥。客户可以直接报价，付款后下载 Word。
 
 ## 桌面 Word 技能
 
