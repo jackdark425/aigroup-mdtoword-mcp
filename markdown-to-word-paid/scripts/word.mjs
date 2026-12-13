@@ -27,11 +27,12 @@ function saveState(file, order, create = false) {
   }
 }
 
-function loadState(file, keyHash) {
+function loadState(file) {
   if (!existsSync(file)) fail('订单文件不存在。请先获取报价。');
   const order = JSON.parse(readFileSync(file, 'utf8'));
-  if (order.keyHash !== keyHash || !/^[a-f0-9-]{36}$/.test(order.idempotencyKey) || typeof order.body !== 'string') {
-    fail('订单文件与当前调用密钥不匹配。请用原订单文件和原密钥。');
+  if (!/^[a-f0-9-]{36}$/.test(order.idempotencyKey) || typeof order.body !== 'string' ||
+      (order.keyHash !== null && !/^[a-f0-9]{64}$/.test(order.keyHash ?? ''))) {
+    fail('订单文件格式无效。请用原订单文件。');
   }
   return order;
 }
@@ -40,10 +41,24 @@ function amount(value) {
   return typeof value === 'string' && /^\d{1,2}\.\d{2}$/.test(value) && Number(value) > 0 && Number(value) <= 50;
 }
 
-function requestArgs(order, key) {
+function requestHeaders(order) {
+  const headers = {
+    'Content-Type': 'application/json',
+    'Idempotency-Key': order.idempotencyKey,
+    'User-Agent': 'AIGroup-Word-Machine-Pay/1.1',
+  };
+  if (order.keyHash === null) return headers;
+  const key = process.env.WORD_CONVERT_API_KEY ?? '';
+  if (!/^word-client-v1\.[a-f0-9]{64}$/.test(key) || createHash('sha256').update(key).digest('hex') !== order.keyHash) {
+    fail('旧的邀请试用订单需要原 WORD_CONVERT_API_KEY 才能继续。');
+  }
+  return { ...headers, 'X-Word-Client-Key': key };
+}
+
+function requestArgs(order) {
+  const headers = Object.entries(requestHeaders(order)).flatMap(([name, value]) => ['--header', `${name}:${value}`]);
   return ['--resource-url', endpoint, '--method', 'POST', '--data', order.body,
-    '--header', 'Content-Type:application/json', '--header', `Idempotency-Key:${order.idempotencyKey}`,
-    '--header', `X-Word-Client-Key:${key}`, '--json'];
+    ...headers, '--json'];
 }
 
 function alipay(args) {
@@ -101,7 +116,7 @@ function saveDocument(result, order, file, output) {
   console.log(JSON.stringify({ status: 'saved', amount: order.amount, path: output, fulfillment: next.fulfillment }));
 }
 
-async function quote(input, filename, file, key, keyHash) {
+async function quote(input, filename, file) {
   if (!input) fail('报价需要一个 Markdown 文件。');
   if (statSync(input).size > maxBodyBytes) fail('Markdown 文件超过调用版大小限制。');
   const markdown = readFileSync(input, 'utf8');
@@ -112,14 +127,15 @@ async function quote(input, filename, file, key, keyHash) {
   const body = JSON.stringify({ markdown, filename: output });
   if (Buffer.byteLength(body) > maxBodyBytes) fail('转换请求超过调用版大小限制。');
   const hasState = existsSync(file);
-  const order = hasState ? loadState(file, keyHash) : { body, idempotencyKey: randomUUID(), keyHash, createdAt: Date.now() };
+  const order = hasState ? loadState(file) : { body, idempotencyKey: randomUUID(), keyHash: null, createdAt: Date.now() };
   if (order.body !== body || order.startedAt) fail('这个订单文件已用于其他内容或已进入付款流程。');
   if (!hasState) saveState(file, order, true);
   const response = await fetch(endpoint, {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(17000), body,
-    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': order.idempotencyKey, 'X-Word-Client-Key': key },
+    headers: requestHeaders(order),
   });
-  if (response.status === 401) fail('调用密钥无效或已被停用。');
+  if (response.status === 401) fail('服务拒绝了这笔请求。旧邀请试用订单须使用原密钥。');
+  if (response.status === 429) fail('请求过于频繁。请稍后用同一订单文件重试。');
   if (response.status === 410) fail('原报价已过期。确认没有扣款后，可用新的订单文件重新报价。');
   if (response.status !== 402) fail(`服务暂时无法报价（HTTP ${response.status}）。可用同一订单文件重试。`);
   const { amount: price, currency, order_id } = await response.json();
@@ -134,18 +150,19 @@ async function quote(input, filename, file, key, keyHash) {
   console.log(JSON.stringify({ status: 'quoted', service: saleName, amount: price, currency, state: file }));
 }
 
-function pay(order, values, file, key) {
+function pay(order, values, file) {
   if (!amount(order.amount) || values.approve !== order.amount || !order.link) fail('先获取报价，再用 --approve 输入你确认的金额。');
   if (order.startedAt) fail('本订单已发起付款。请用 collect 查询。');
   if (Date.now() >= order.createdAt + expiryMs) fail('报价已过期。请用新的订单文件重新报价。');
   const sessionId = values['session-id'] ?? process.env.CODEX_THREAD_ID;
   if (!sessionId?.trim()) fail('请用 --session-id 传入当前 Agent 的会话标识。');
   const output = requestedOutput(order, values.output);
+  const replay = requestArgs(order);
   const started = { ...order, startedAt: Date.now() };
   saveState(file, started);
   const result = alipay(['402-buyer-pay', '--session-id', sessionId, '--amt-payment-link', order.link,
     '--intent-summary', `原始请求：将已确认的 Markdown 转换为 Word，用户授权本次支付 ¥${order.amount}。`,
-    ...requestArgs(order, key)]);
+    ...replay]);
   if (result.cliUnavailable) {
     saveState(file, order);
     fail('找不到 alipay-bot。请按支付宝官方说明安装后重试。');
@@ -161,14 +178,14 @@ function pay(order, values, file, key) {
   fail('支付宝尚未交付 Word 文件。请查询原订单，避免重复付款。');
 }
 
-function collect(order, values, file, key) {
+function collect(order, values, file) {
   if (order.savedFile && existsSync(order.savedFile)) {
     console.log(JSON.stringify({ status: 'saved', amount: order.amount, path: order.savedFile, fulfillment: order.fulfillment }));
     return;
   }
   if (!buyerOrder(order.outShakeNo)) fail('当前状态没有支付宝查询单号。请先在支付宝核对这笔订单。');
   const output = requestedOutput(order, values.output);
-  const result = alipay(['402-query-payment-status', '--out-shake-no', order.outShakeNo, ...requestArgs(order, key)]);
+  const result = alipay(['402-query-payment-status', '--out-shake-no', order.outShakeNo, ...requestArgs(order)]);
   if (result.cliUnavailable) fail('找不到 alipay-bot。请按支付宝官方说明安装。');
   if (result.outShakeNo && result.outShakeNo !== order.outShakeNo) fail('支付宝返回了其他订单。');
   if (result.resourceResponse?.status !== 200) {
@@ -190,9 +207,6 @@ async function main() {
     'session-id': { type: 'string' },
   } });
   if (!values.state) fail('请用 --state 指定私有订单文件。');
-  const key = process.env.WORD_CONVERT_API_KEY;
-  if (!/^word-client-v1\.[a-f0-9]{64}$/.test(key ?? '')) fail('请先设置维护者签发的 WORD_CONVERT_API_KEY。');
-  const keyHash = createHash('sha256').update(key).digest('hex');
   const file = resolve(values.state);
   if (!['quote', 'pay', 'collect'].includes(command)) fail('请选择 quote、pay 或 collect。');
   const lock = `${file}.pending-lock`;
@@ -203,9 +217,9 @@ async function main() {
     throw error;
   }
   try {
-    if (command === 'quote') return await quote(positionals[0], values.filename, file, key, keyHash);
-    const order = loadState(file, keyHash);
-    return command === 'pay' ? pay(order, values, file, key) : collect(order, values, file, key);
+    if (command === 'quote') return await quote(positionals[0], values.filename, file);
+    const order = loadState(file);
+    return command === 'pay' ? pay(order, values, file) : collect(order, values, file);
   } finally {
     rmSync(lock, { force: true });
   }
